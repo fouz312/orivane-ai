@@ -38,6 +38,7 @@ interface ChatDao {
     @Insert suspend fun addChat(chat: Chat): Long
     @Insert suspend fun addMessage(message: Message)
     @Delete suspend fun deleteChat(chat: Chat)
+    @Query("DELETE FROM chats") suspend fun deleteAllChats()
 }
 
 @Database(entities = [Chat::class, Message::class], version = 1, exportSchema = false)

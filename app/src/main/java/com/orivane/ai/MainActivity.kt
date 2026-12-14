@@ -18,8 +18,10 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -48,12 +50,31 @@ class MainActivity : ComponentActivity() {
         val bars = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         enableEdgeToEdge(bars, bars)
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        val prefs = getSharedPreferences("settings", MODE_PRIVATE)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(background = Ink, surface = Panel)) {
                 Surface(Modifier.fillMaxSize(), color = Ink) {
                     var open by rememberSaveable { mutableIntStateOf(-1) }
-                    if (open == -1) Dashboard { open = it }
-                    else ChatScreen(tools[open].name, tools[open].color) { open = -1 }
+                    var textScale by remember { mutableFloatStateOf(prefs.getFloat("textScale", 1f)) }
+                    when (open) {
+                        -1 -> Dashboard { open = it }
+                        -2 -> SettingsScreen(
+                            textScale,
+                            onTextScale = {
+                                textScale = it
+                                prefs.edit().putFloat("textScale", it).apply()
+                            },
+                            onBack = { open = -1 }
+                        )
+                        else -> {
+                            val density = LocalDensity.current
+                            CompositionLocalProvider(
+                                LocalDensity provides Density(density.density, density.fontScale * textScale)
+                            ) {
+                                ChatScreen(tools[open].name, tools[open].color) { open = -1 }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -71,6 +92,7 @@ fun Dashboard(onOpen: (Int) -> Unit) {
             Image(painterResource(R.drawable.ic_logo), "Orivane logo", Modifier.size(96.dp))
             Text("Orivane", fontSize = 36.sp, fontWeight = FontWeight.Bold)
             Text("Active model: none loaded")
+            TextButton(onClick = { onOpen(-2) }) { Text("Settings") }
         }
         itemsIndexed(tools) { index, tool ->
             val ready = index < 3
@@ -87,3 +109,4 @@ fun Dashboard(onOpen: (Int) -> Unit) {
         }
     }
 }
+    

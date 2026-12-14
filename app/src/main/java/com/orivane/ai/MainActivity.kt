@@ -1,16 +1,21 @@
 package com.orivane.ai
 
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
@@ -40,16 +45,23 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        val bars = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        enableEdgeToEdge(bars, bars)
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(background = Ink, surface = Panel)) {
-                Surface(Modifier.fillMaxSize(), color = Ink) { Dashboard() }
+                Surface(Modifier.fillMaxSize(), color = Ink) {
+                    var open by rememberSaveable { mutableIntStateOf(-1) }
+                    if (open == -1) Dashboard { open = it }
+                    else ChatScreen(tools[open].name, tools[open].color) { open = -1 }
+                }
             }
         }
     }
 }
 
 @Composable
-fun Dashboard() {
+fun Dashboard(onOpen: (Int) -> Unit) {
     LazyColumn(
         modifier = Modifier.fillMaxSize().safeDrawingPadding(),
         contentPadding = PaddingValues(20.dp),
@@ -60,15 +72,17 @@ fun Dashboard() {
             Text("Orivane", fontSize = 36.sp, fontWeight = FontWeight.Bold)
             Text("Active model: none loaded")
         }
-        items(tools) { tool ->
+        itemsIndexed(tools) { index, tool ->
+            val ready = index < 3
             Column(
                 Modifier.fillMaxWidth()
                     .background(Panel, RoundedCornerShape(16.dp))
+                    .clickable(enabled = ready) { onOpen(index) }
                     .padding(18.dp)
             ) {
                 Text(tool.name, color = tool.color, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                 Text(tool.about)
-                Text("Not built yet", fontSize = 12.sp, color = Color(0xFFB8B3D1))
+                Text(if (ready) "Open chat (no AI replies yet)" else "Not built yet", fontSize = 12.sp)
             }
         }
     }

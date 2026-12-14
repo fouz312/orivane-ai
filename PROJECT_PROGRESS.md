@@ -1,9 +1,9 @@
 # Orivane progress
-- Current: Stage 1, Step 1 (waiting for first build)
-- Completed: none confirmed
-- Created: Gradle files, manifest, styles, logo, icon, MainActivity, workflow
-- Modified: none
-- Working (untested): splash, icon, dashboard
-- Not implemented: chat, models, setup wizard, Code Studio, Dubbing, Movie Studio
-- Known issue: each cloud build has a new debug signature, so uninstall before reinstalling
-- Next: confirm APK runs, fix signing, then Stage 2 (chat and database)
+- Completed: Stage 1 (APK built successfully)
+- Current: Stage 2, Step 2.1 (waiting for test)
+- Created: Database.kt, ChatScreen.kt
+- Modified: workflow, both build.gradle.kts files, MainActivity.kt
+- Untested: chat screens, saved history, delete, stable signing
+- Not implemented: settings, AI models, setup wizard, studios
+- Known errors: none reported
+- Next: Step 2.2 (settings), then Stage 3 (AI models)

@@ -21,6 +21,7 @@ fun CodeStudioScreen(onBack: () -> Unit) {
     var dirPath by rememberSaveable { mutableStateOf<String?>(null) }
     var openPath by rememberSaveable { mutableStateOf<String?>(null) }
     var previewPath by rememberSaveable { mutableStateOf<String?>(null) }
+    var agentOpen by rememberSaveable { mutableStateOf(false) }
     var tick by remember { mutableIntStateOf(0) }
     var dialog by remember { mutableStateOf("") }
     var target by remember { mutableStateOf<File?>(null) }
@@ -31,6 +32,7 @@ fun CodeStudioScreen(onBack: () -> Unit) {
     val dir = dirPath?.let { File(it) }
     val projects = remember(tick) { CodeProjects.projects(context) }
     val items = remember(tick, dirPath) { dir?.let { CodeProjects.children(it) } ?: emptyList() }
+    val explorerVisible = openPath == null && previewPath == null && !agentOpen
 
     fun goBack() {
         message = ""
@@ -43,14 +45,14 @@ fun CodeStudioScreen(onBack: () -> Unit) {
             onBack()
         }
     }
-    BackHandler(enabled = openPath == null && previewPath == null) { goBack() }
+    BackHandler(enabled = explorerVisible) { goBack() }
 
     fun finish(result: String) {
         message = result
         if (result.isEmpty()) { dialog = ""; input = ""; tick++ }
     }
 
-    if (openPath == null && previewPath == null) {
+    if (explorerVisible) {
         Column(
             Modifier.fillMaxSize().safeDrawingPadding()
                 .verticalScroll(rememberScrollState()).padding(20.dp),
@@ -79,6 +81,8 @@ fun CodeStudioScreen(onBack: () -> Unit) {
                     Button(onClick = { dialog = "file"; input = ""; message = "" }) { Text("New file") }
                     Spacer(Modifier.width(8.dp))
                     OutlinedButton(onClick = { dialog = "folder"; input = ""; message = "" }) { Text("New folder") }
+                    Spacer(Modifier.width(8.dp))
+                    OutlinedButton(onClick = { agentOpen = true }) { Text("AI agent") }
                 }
                 if (items.isEmpty()) Text("This folder is empty.")
                 for (f in items) {
@@ -152,5 +156,8 @@ fun CodeStudioScreen(onBack: () -> Unit) {
     previewPath?.let { path ->
         val page = File(path)
         PreviewScreen(page, project ?: page.parentFile ?: page) { previewPath = null }
+    }
+    if (agentOpen && project != null) {
+        AgentScreen(project) { agentOpen = false; tick++ }
     }
 }

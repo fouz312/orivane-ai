@@ -1,8 +1,6 @@
 package com.orivane.ai
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -20,7 +18,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.launch
+
+val assistants = listOf("Coding AI", "Daily Life AI", "Advanced AI")
+
+fun assistantColor(name: String) = when (name) {
+    "Coding AI" -> Color(0xFFFFB547)
+    "Daily Life AI" -> Color(0xFF3DD6C6)
+    else -> Color(0xFFFF7A70)
+}
 
 @Composable
 private fun Bubble(label: String, text: String, tint: Color, extra: @Composable ColumnScope.() -> Unit = {}) {
@@ -36,32 +41,29 @@ private fun Bubble(label: String, text: String, tint: Color, extra: @Composable 
 }
 
 @Composable
-fun ChatScreen(assistant: String, color: Color, onBack: () -> Unit) {
+fun ChatScreen(
+    chatId: Long, assistant: String, title: String, showMenu: Boolean,
+    onMenu: () -> Unit, onAssistant: (String) -> Unit, onChat: (Long) -> Unit, onDelete: () -> Unit
+) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE) }
     val emailOn = prefs.getBoolean("int_email", false)
     val filesOn = prefs.getString("int_files", null) != null
     val dao = remember { AppDatabase.get(context).dao() }
-    val scope = rememberCoroutineScope()
-    // -1 = history list, 0 = new chat, other = saved chat
-    var chatId by rememberSaveable { mutableLongStateOf(-1L) }
     var draft by rememberSaveable { mutableStateOf("") }
-    var toDelete by remember { mutableStateOf<Chat?>(null) }
     var note by remember { mutableStateOf("") }
     var follow by remember { mutableStateOf(true) }
+    var pick by remember { mutableStateOf(false) }
     var actionFor by remember { mutableStateOf<Message?>(null) }
     var actionKind by remember { mutableStateOf("") }
     var actionField by remember { mutableStateOf("") }
-    val chats by remember { dao.chats(assistant) }.collectAsState(emptyList())
     val messages by remember(chatId) { dao.messages(chatId) }.collectAsState(emptyList())
     val listState = rememberLazyListState()
     val busy = ChatEngine.busy
-    val showStreaming = ChatEngine.streaming.isNotEmpty() && ChatEngine.streamingChat == chatId
-    val goBack = { if (chatId == -1L) onBack() else { chatId = -1L; draft = "" } }
+    val color = assistantColor(assistant)
+    val showStreaming = chatId != 0L && ChatEngine.streaming.isNotEmpty() && ChatEngine.streamingChat == chatId
 
-    BackHandler { goBack() }
-
-    // Remember whether the reader is at the bottom (follow the answer) or reading higher up.
+    LaunchedEffect(chatId) { note = ""; follow = true }
     LaunchedEffect(listState) {
         snapshotFlow { listState.isScrollInProgress }.collect { moving ->
             if (!moving) follow = !listState.canScrollForward
@@ -74,29 +76,18 @@ fun ChatScreen(assistant: String, color: Color, onBack: () -> Unit) {
         if (showStreaming && follow) listState.scrollBy(1_000_000f)
     }
 
-    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp)) {
-        TextButton(onClick = goBack) { Text("Back") }
-        Text(assistant, color = color, fontSize = 24.sp)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Model: ${ChatEngine.activeModel ?: "none loaded"}", fontSize = 12.sp, modifier = Modifier.weight(1f))
-            if (ChatEngine.activeModel != null && !busy) {
-                TextButton(onClick = { ChatEngine.unload() }) { Text("Unload") }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Column(Modifier.widthIn(max = 820.dp).fillMaxSize().safeDrawingPadding().padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (showMenu) TextButton(onClick = onMenu) { Text("Menu") }
+                Text(title, Modifier.weight(1f), fontSize = 18.sp, maxLines = 1)
+                if (chatId != 0L) TextButton(onClick = onDelete) { Text("Delete") }
             }
-        }
 
-        if (chatId == -1L) {
-            Button(onClick = { chatId = 0L }) { Text("New chat") }
-            if (chats.isEmpty()) Text("No saved chats yet.")
-            LazyColumn(Modifier.weight(1f)) {
-                items(chats, key = { it.id }) { chat ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(chat.title, Modifier.weight(1f).clickable { chatId = chat.id }.padding(vertical = 16.dp))
-                        TextButton(onClick = { toDelete = chat }) { Text("Delete") }
-                    }
-                }
-            }
-        } else {
             LazyColumn(Modifier.weight(1f), state = listState) {
+                if (messages.isEmpty() && !showStreaming) {
+                    item { Text("Ask anything. Pick an AI below before your first message.", Modifier.padding(16.dp)) }
+                }
                 items(messages, key = { it.id }) { message ->
                     Bubble(if (message.fromUser) "You" else assistant, message.text, color) {
                         if (!message.fromUser && !busy && (emailOn || filesOn)) {
@@ -116,8 +107,33 @@ fun ChatScreen(assistant: String, color: Color, onBack: () -> Unit) {
                     if (showStreaming) Bubble(assistant, ChatEngine.streaming, color)
                 }
             }
-            val line = note.ifEmpty { ChatEngine.status }
+
+            val line = note.ifEmpty {
+                ChatEngine.status.replace(
+                    " (Dashboard, then Models)",
+                    " (see Models in the menu; it may still be downloading)"
+                )
+            }
             if (line.isNotEmpty()) Text(line, fontSize = 12.sp)
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (chatId == 0L) {
+                    Box {
+                        TextButton(onClick = { pick = true }) { Text("$assistant  v", color = color) }
+                        DropdownMenu(expanded = pick, onDismissRequest = { pick = false }) {
+                            for (name in assistants) {
+                                DropdownMenuItem(
+                                    text = { Text(name) },
+                                    onClick = { onAssistant(name); pick = false }
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    Text(assistant, color = color, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 12.dp))
+                }
+                Text("Model: ${ChatEngine.activeModel ?: "none loaded"}", fontSize = 11.sp)
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(draft, { draft = it }, Modifier.weight(1f), placeholder = { Text("Message") }, maxLines = 4)
                 if (busy) {
@@ -130,7 +146,7 @@ fun ChatScreen(assistant: String, color: Color, onBack: () -> Unit) {
                             draft = ""
                             note = ""
                             follow = true
-                            ChatEngine.send(context, assistant, chatId, text) { chatId = it }
+                            ChatEngine.send(context, assistant, chatId, text) { onChat(it) }
                         }
                     ) { Text("Send") }
                 }
@@ -191,20 +207,4 @@ fun ChatScreen(assistant: String, color: Color, onBack: () -> Unit) {
             dismissButton = { TextButton(onClick = { actionFor = null }) { Text("Cancel") } }
         )
     }
-
-    toDelete?.let { chat ->
-        AlertDialog(
-            onDismissRequest = { toDelete = null },
-            title = { Text("Delete this chat?") },
-            text = { Text(chat.title) },
-            confirmButton = {
-                TextButton(onClick = {
-                    scope.launch { dao.deleteChat(chat) }
-                    toDelete = null
-                }) { Text("Delete") }
-            },
-            dismissButton = { TextButton(onClick = { toDelete = null }) { Text("Cancel") } }
-        )
-    }
 }
-        

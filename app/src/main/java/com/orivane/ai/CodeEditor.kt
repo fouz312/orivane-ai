@@ -8,6 +8,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -103,7 +104,7 @@ fun CodeEditor(file: File, onClose: () -> Unit) {
     )
 
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(8.dp)) {
-        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = { if (dirty) askClose = true else onClose() }) { Text("Back") }
             Text(file.name + if (dirty) " *" else "", Modifier.weight(1f), fontSize = 16.sp)
             Button(enabled = dirty, onClick = { save() }) { Text("Save") }
@@ -154,7 +155,6 @@ fun CodeEditor(file: File, onClose: () -> Unit) {
                         value = value,
                         onValueChange = { change(it) },
                         textStyle = style,
-                        softWrap = false,
                         cursorBrush = SolidColor(Color.White),
                         modifier = Modifier.widthIn(min = 200.dp)
                     )

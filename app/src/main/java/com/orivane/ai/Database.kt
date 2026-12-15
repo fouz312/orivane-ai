@@ -32,6 +32,9 @@ interface ChatDao {
     @Query("SELECT * FROM chats WHERE assistant = :assistant ORDER BY created DESC")
     fun chats(assistant: String): Flow<List<Chat>>
 
+    @Query("SELECT * FROM chats ORDER BY created DESC")
+    fun allChats(): Flow<List<Chat>>
+
     @Query("SELECT * FROM messages WHERE chatId = :chatId ORDER BY id")
     fun messages(chatId: Long): Flow<List<Message>>
 
@@ -54,3 +57,4 @@ abstract class AppDatabase : RoomDatabase() {
         ).build().also { instance = it }
     }
 }
+        

@@ -92,7 +92,7 @@ fun Dashboard(onOpen: (Int) -> Unit) {
         item {
             Image(painterResource(R.drawable.ic_logo), "Orivane logo", Modifier.size(96.dp))
             Text("Orivane", fontSize = 36.sp, fontWeight = FontWeight.Bold)
-            Text("Active model: none loaded")
+            Text("Active model: ${ChatEngine.activeModel ?: "none loaded"}")
             Row {
                 TextButton(onClick = { onOpen(-3) }) { Text("Models") }
                 TextButton(onClick = { onOpen(-2) }) { Text("Settings") }
@@ -108,8 +108,8 @@ fun Dashboard(onOpen: (Int) -> Unit) {
             ) {
                 Text(tool.name, color = tool.color, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                 Text(tool.about)
-                Text(if (ready) "Open chat (no AI replies yet)" else "Not built yet", fontSize = 12.sp)
+                Text(if (ready) "Open chat" else "Not built yet", fontSize = 12.sp)
             }
         }
     }
-}            
+}

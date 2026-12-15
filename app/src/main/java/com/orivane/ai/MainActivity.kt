@@ -71,6 +71,7 @@ class MainActivity : ComponentActivity() {
                         )
                         -3 -> ModelsScreen { open = -1 }
                         -4 -> SetupScreen { open = -1 }
+                        -5 -> ActionsScreen { open = -1 }
                         else -> {
                             val density = LocalDensity.current
                             CompositionLocalProvider(
@@ -99,6 +100,7 @@ fun Dashboard(onOpen: (Int) -> Unit) {
             Text("Active model: ${ChatEngine.activeModel ?: "none loaded"}")
             Row {
                 TextButton(onClick = { onOpen(-3) }) { Text("Models") }
+                TextButton(onClick = { onOpen(-5) }) { Text("Actions") }
                 TextButton(onClick = { onOpen(-4) }) { Text("Setup") }
                 TextButton(onClick = { onOpen(-2) }) { Text("Settings") }
             }
@@ -117,4 +119,4 @@ fun Dashboard(onOpen: (Int) -> Unit) {
             }
         }
     }
-}
+} 

@@ -19,6 +19,7 @@ fun CodeStudioScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     var projectPath by rememberSaveable { mutableStateOf<String?>(null) }
     var dirPath by rememberSaveable { mutableStateOf<String?>(null) }
+    var openPath by rememberSaveable { mutableStateOf<String?>(null) }
     var tick by remember { mutableIntStateOf(0) }
     var dialog by remember { mutableStateOf("") }
     var target by remember { mutableStateOf<File?>(null) }
@@ -41,55 +42,56 @@ fun CodeStudioScreen(onBack: () -> Unit) {
             onBack()
         }
     }
-    BackHandler { goBack() }
+    BackHandler(enabled = openPath == null) { goBack() }
 
     fun finish(result: String) {
         message = result
         if (result.isEmpty()) { dialog = ""; input = ""; tick++ }
     }
 
-    Column(
-        Modifier.fillMaxSize().safeDrawingPadding()
-            .verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        TextButton(onClick = { goBack() }) { Text("Back") }
-        Text("Code Studio", fontSize = 28.sp)
-        if (message.isNotEmpty()) Text(message)
+    if (openPath == null) {
+        Column(
+            Modifier.fillMaxSize().safeDrawingPadding()
+                .verticalScroll(rememberScrollState()).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            TextButton(onClick = { goBack() }) { Text("Back") }
+            Text("Code Studio", fontSize = 28.sp)
+            if (message.isNotEmpty()) Text(message)
 
-        if (project == null) {
-            Button(onClick = { dialog = "project"; input = ""; message = "" }) { Text("New project") }
-            if (projects.isEmpty()) Text("No projects yet.")
-            for (p in projects) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(
-                        modifier = Modifier.weight(1f),
-                        onClick = { projectPath = p.path; dirPath = p.path; message = "" }
-                    ) { Text(p.name) }
-                    TextButton(onClick = { target = p; dialog = "deleteProject" }) { Text("Delete") }
-                }
-            }
-        } else if (dir != null) {
-            Text("Project: ${project.name}", fontSize = 16.sp)
-            Text("Folder: /" + dir.relativeTo(project).path, fontSize = 12.sp)
-            Row {
-                Button(onClick = { dialog = "file"; input = ""; message = "" }) { Text("New file") }
-                Spacer(Modifier.width(8.dp))
-                OutlinedButton(onClick = { dialog = "folder"; input = ""; message = "" }) { Text("New folder") }
-            }
-            if (items.isEmpty()) Text("This folder is empty.")
-            for (f in items) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (f.isDirectory) {
-                        TextButton(modifier = Modifier.weight(1f), onClick = { dirPath = f.path }) { Text("[folder] ${f.name}") }
-                    } else {
-                        Text(f.name, Modifier.weight(1f).padding(start = 12.dp))
+            if (project == null) {
+                Button(onClick = { dialog = "project"; input = ""; message = "" }) { Text("New project") }
+                if (projects.isEmpty()) Text("No projects yet.")
+                for (p in projects) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(
+                            modifier = Modifier.weight(1f),
+                            onClick = { projectPath = p.path; dirPath = p.path; message = "" }
+                        ) { Text(p.name) }
+                        TextButton(onClick = { target = p; dialog = "deleteProject" }) { Text("Delete") }
                     }
-                    TextButton(onClick = { target = f; input = f.name; dialog = "rename"; message = "" }) { Text("Rename") }
-                    TextButton(onClick = { target = f; dialog = "delete" }) { Text("Delete") }
+                }
+            } else if (dir != null) {
+                Text("Project: ${project.name}", fontSize = 16.sp)
+                Text("Folder: /" + dir.relativeTo(project).path, fontSize = 12.sp)
+                Row {
+                    Button(onClick = { dialog = "file"; input = ""; message = "" }) { Text("New file") }
+                    Spacer(Modifier.width(8.dp))
+                    OutlinedButton(onClick = { dialog = "folder"; input = ""; message = "" }) { Text("New folder") }
+                }
+                if (items.isEmpty()) Text("This folder is empty.")
+                for (f in items) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (f.isDirectory) {
+                            TextButton(modifier = Modifier.weight(1f), onClick = { dirPath = f.path }) { Text("[folder] ${f.name}") }
+                        } else {
+                            TextButton(modifier = Modifier.weight(1f), onClick = { openPath = f.path }) { Text(f.name) }
+                        }
+                        TextButton(onClick = { target = f; input = f.name; dialog = "rename"; message = "" }) { Text("Rename") }
+                        TextButton(onClick = { target = f; dialog = "delete" }) { Text("Delete") }
+                    }
                 }
             }
-            Text("Opening and editing files comes in the next step.", fontSize = 12.sp)
         }
     }
 
@@ -142,4 +144,6 @@ fun CodeStudioScreen(onBack: () -> Unit) {
             dismissButton = { TextButton(onClick = { dialog = "" }) { Text("Cancel") } }
         )
     }
+
+    openPath?.let { path -> CodeEditor(File(path)) { openPath = null; tick++ } }
 }

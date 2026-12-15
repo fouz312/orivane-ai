@@ -1,10 +1,9 @@
 # Orivane progress
-- Completed: Stages 1 and 2; Steps 3.1 and 3.2 written
-- Current: Stage 3, Step 3.3 (chat connected to models)
-- Created: ChatEngine.kt
-- Modified: ChatScreen.kt, MainActivity.kt
-- Untested: everything that runs a model (loading, replies, Stop, Unload)
-- Memory length: CONTEXT_TOKENS = 4096 in ChatEngine.kt; old messages are left out automatically
-- Qwen 3.5 prompt format (empty think block) is a best guess
-- Not implemented: setup wizard, studios, token counter (user does not want one)
-- Next: Stage 4 (setup wizard and permissions)
+- Completed: Stages 1-3 written (model running untested)
+- Current: Stage 4, Step 4.1 (setup wizard)
+- Created: Setup.kt
+- Modified: AndroidManifest.xml (calendar permissions), MainActivity.kt
+- Untested: wizard, folder picker, calendar permission, saved choices
+- Choices are saved in settings preferences but not used by the AI yet
+- Not implemented: email inbox reading (needs sign-in), calendar/file/device actions, action confirmation
+- Next: Step 4.2 (action confirmation system and Device helper), then Files, Calendar, drafts

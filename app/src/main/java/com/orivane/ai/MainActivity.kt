@@ -75,6 +75,7 @@ class MainActivity : ComponentActivity() {
                         -4 -> SetupScreen { open = -1 }
                         -5 -> ActionsScreen { open = -1 }
                         -6 -> PersonalScreen { open = -1 }
+                        3 -> CodeStudioScreen { open = -1 }
                         else -> {
                             val density = LocalDensity.current
                             CompositionLocalProvider(
@@ -110,7 +111,7 @@ fun Dashboard(onOpen: (Int) -> Unit) {
             }
         }
         itemsIndexed(tools) { index, tool ->
-            val ready = index < 3
+            val ready = index < 4
             Column(
                 Modifier.fillMaxWidth()
                     .background(Panel, RoundedCornerShape(16.dp))
@@ -119,7 +120,7 @@ fun Dashboard(onOpen: (Int) -> Unit) {
             ) {
                 Text(tool.name, color = tool.color, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                 Text(tool.about)
-                Text(if (ready) "Open chat" else "Not built yet", fontSize = 12.sp)
+                Text(if (ready) "Open" else "Not built yet", fontSize = 12.sp)
             }
         }
     }

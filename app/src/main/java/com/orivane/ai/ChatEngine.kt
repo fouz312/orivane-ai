@@ -2,9 +2,14 @@ package com.orivane.ai
 
 import android.content.Context
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 // How much text the AI can hold at once. Raise this for longer memory
@@ -15,7 +20,12 @@ private const val CHARS_PER_TOKEN = 2.5
 
 object ChatEngine {
     var activeModel by mutableStateOf<String?>(null)
+    var busy by mutableStateOf(false)
+    var streaming by mutableStateOf("")
+    var streamingChat by mutableLongStateOf(-1L)
+    var status by mutableStateOf("")
     private var loadedFile: String? = null
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     private fun systemPrompt(assistant: String) = when (assistant) {
         "Coding AI" ->
@@ -88,4 +98,45 @@ object ChatEngine {
                 true
             })
         }
+
+    // Saves your message, runs the AI, and always saves the reply, even if you leave the chat.
+    // chatId 0 means "start a new chat"; onChat receives the new chat's id.
+    fun send(context: Context, assistant: String, chatId: Long, text: String, onChat: (Long) -> Unit) {
+        if (busy) return
+        val app = context.applicationContext
+        busy = true
+        streaming = ""
+        status = "Loading model..."
+        scope.launch {
+            val dao = AppDatabase.get(app).dao()
+            var id = chatId
+            try {
+                if (id == 0L) {
+                    id = dao.addChat(Chat(title = text.take(40), assistant = assistant))
+                    onChat(id)
+                }
+                streamingChat = id
+                dao.addMessage(Message(chatId = id, fromUser = true, text = text))
+                val loadError = ensureLoaded(app, assistant)
+                if (loadError.isNotEmpty()) {
+                    status = loadError
+                    return@launch
+                }
+                status = "Thinking..."
+                val prompt = buildPrompt(assistant, dao.messages(id).first())
+                val error = reply(prompt) { streaming = it; status = "" }
+                val answer = streaming.trim()
+                if (answer.isNotEmpty()) {
+                    dao.addMessage(Message(chatId = id, fromUser = false, text = answer))
+                }
+                status = error
+            } catch (e: Exception) {
+                status = "Something went wrong: ${e.message}"
+            } finally {
+                streaming = ""
+                streamingChat = -1L
+                busy = false
+            }
+        }
+    }
 }

@@ -1,9 +1,9 @@
 # Orivane progress
-- Completed: Stages 1-4 written, Step 5.1
-- Current: Stage 5, Step 5.2 (code editor)
-- Created: CodeEditor.kt
-- Modified: CodeStudioScreen.kt (files open in the editor)
-- Untested: everything on a device; Kotlin not compile-checked
-- Editor has: line numbers, save, undo/redo, auto-indent, indent button, copy all, 500 KB limit
-- Not implemented: syntax highlighting, tabs for several files, search and replace, formatting, error highlighting, coding agent, terminal, preview, ZIP, GitHub
-- Next: Step 5.3 (syntax highlighting, search and replace)
+- Completed: Stages 1-4, Steps 5.1-5.2 written; bug fixes (lost replies, scrolling, editor build error)
+- Current: new layout (sidebar, account menu, assistant picker) and automatic model downloads
+- Created: Downloader.kt
+- Modified: Database.kt, ModelsScreen.kt, ChatScreen.kt, MainActivity.kt
+- Untested: new layout and auto-download (not compile-checked, not run on device)
+- Dropped: Kimi K3.1 Pro idea (user decision)
+- Not implemented: syntax highlighting, search/replace, tabs, coding agent, terminal, preview, Voice Dubbing, Movie Studio
+- Next: Step 5.3 (highlighting, search and replace)

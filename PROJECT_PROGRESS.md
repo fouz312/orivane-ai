@@ -1,9 +1,10 @@
 # Orivane progress
-- Completed: Stages 1 and 2; Step 3.1 (model manager) written
-- Current: Stage 3, Step 3.2 (llama.cpp engine)
-- Created: cpp/CMakeLists.txt, cpp/orivane_llama.cpp, LlamaEngine.kt
-- Modified: app/build.gradle.kts
-- Checked: C++ passes a syntax check against llama.cpp b13326 (not linked, not run)
-- Untested: Android native build on GitHub, loading models, replies
-- Not implemented: connecting chat to the engine (Step 3.3), setup wizard, studios
-- Next: Step 3.3 (load a model, chat prompt format, replies)
+- Completed: Stages 1 and 2; Steps 3.1 and 3.2 written
+- Current: Stage 3, Step 3.3 (chat connected to models)
+- Created: ChatEngine.kt
+- Modified: ChatScreen.kt, MainActivity.kt
+- Untested: everything that runs a model (loading, replies, Stop, Unload)
+- Memory length: CONTEXT_TOKENS = 4096 in ChatEngine.kt; old messages are left out automatically
+- Qwen 3.5 prompt format (empty think block) is a best guess
+- Not implemented: setup wizard, studios, token counter (user does not want one)
+- Next: Stage 4 (setup wizard and permissions)

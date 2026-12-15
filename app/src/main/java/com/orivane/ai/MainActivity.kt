@@ -66,6 +66,7 @@ class MainActivity : ComponentActivity() {
                             },
                             onBack = { open = -1 }
                         )
+                        -3 -> ModelsScreen { open = -1 }
                         else -> {
                             val density = LocalDensity.current
                             CompositionLocalProvider(
@@ -92,7 +93,10 @@ fun Dashboard(onOpen: (Int) -> Unit) {
             Image(painterResource(R.drawable.ic_logo), "Orivane logo", Modifier.size(96.dp))
             Text("Orivane", fontSize = 36.sp, fontWeight = FontWeight.Bold)
             Text("Active model: none loaded")
-            TextButton(onClick = { onOpen(-2) }) { Text("Settings") }
+            Row {
+                TextButton(onClick = { onOpen(-3) }) { Text("Models") }
+                TextButton(onClick = { onOpen(-2) }) { Text("Settings") }
+            }
         }
         itemsIndexed(tools) { index, tool ->
             val ready = index < 3
@@ -108,5 +112,4 @@ fun Dashboard(onOpen: (Int) -> Unit) {
             }
         }
     }
-}
-    
+}            

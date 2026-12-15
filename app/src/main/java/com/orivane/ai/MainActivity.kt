@@ -9,9 +9,11 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -72,6 +74,7 @@ class MainActivity : ComponentActivity() {
                         -3 -> ModelsScreen { open = -1 }
                         -4 -> SetupScreen { open = -1 }
                         -5 -> ActionsScreen { open = -1 }
+                        -6 -> PersonalScreen { open = -1 }
                         else -> {
                             val density = LocalDensity.current
                             CompositionLocalProvider(
@@ -98,8 +101,9 @@ fun Dashboard(onOpen: (Int) -> Unit) {
             Image(painterResource(R.drawable.ic_logo), "Orivane logo", Modifier.size(96.dp))
             Text("Orivane", fontSize = 36.sp, fontWeight = FontWeight.Bold)
             Text("Active model: ${ChatEngine.activeModel ?: "none loaded"}")
-            Row {
+            Row(Modifier.horizontalScroll(rememberScrollState())) {
                 TextButton(onClick = { onOpen(-3) }) { Text("Models") }
+                TextButton(onClick = { onOpen(-6) }) { Text("Personal") }
                 TextButton(onClick = { onOpen(-5) }) { Text("Actions") }
                 TextButton(onClick = { onOpen(-4) }) { Text("Setup") }
                 TextButton(onClick = { onOpen(-2) }) { Text("Settings") }
@@ -119,4 +123,4 @@ fun Dashboard(onOpen: (Int) -> Unit) {
             }
         }
     }
-} 
+}

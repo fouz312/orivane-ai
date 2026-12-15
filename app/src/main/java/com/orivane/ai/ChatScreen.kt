@@ -1,12 +1,14 @@
-package com.orivane.ai
+ package com.orivane.ai
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -21,7 +23,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 @Composable
-private fun Bubble(label: String, text: String, tint: Color) {
+private fun Bubble(label: String, text: String, tint: Color, extra: @Composable ColumnScope.() -> Unit = {}) {
     Column(
         Modifier.fillMaxWidth().padding(vertical = 4.dp)
             .background(Color(0xFF241F42), RoundedCornerShape(12.dp))
@@ -29,12 +31,16 @@ private fun Bubble(label: String, text: String, tint: Color) {
     ) {
         Text(label, color = tint, fontSize = 12.sp)
         Text(text)
+        extra()
     }
 }
 
 @Composable
 fun ChatScreen(assistant: String, color: Color, onBack: () -> Unit) {
     val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE) }
+    val emailOn = prefs.getBoolean("int_email", false)
+    val filesOn = prefs.getString("int_files", null) != null
     val dao = remember { AppDatabase.get(context).dao() }
     val scope = rememberCoroutineScope()
     // -1 = history list, 0 = new chat, other = saved chat
@@ -44,6 +50,9 @@ fun ChatScreen(assistant: String, color: Color, onBack: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
     var streaming by remember { mutableStateOf("") }
+    var actionFor by remember { mutableStateOf<Message?>(null) }
+    var actionKind by remember { mutableStateOf("") }
+    var actionField by remember { mutableStateOf("") }
     val chats by remember { dao.chats(assistant) }.collectAsState(emptyList())
     val messages by remember(chatId) { dao.messages(chatId) }.collectAsState(emptyList())
     val listState = rememberLazyListState()
@@ -80,7 +89,19 @@ fun ChatScreen(assistant: String, color: Color, onBack: () -> Unit) {
         } else {
             LazyColumn(Modifier.weight(1f), state = listState) {
                 items(messages, key = { it.id }) { message ->
-                    Bubble(if (message.fromUser) "You" else assistant, message.text, color)
+                    Bubble(if (message.fromUser) "You" else assistant, message.text, color) {
+                        if (!message.fromUser && !busy && (emailOn || filesOn)) {
+                            Row(Modifier.horizontalScroll(rememberScrollState())) {
+                                if (emailOn) {
+                                    TextButton(onClick = { actionKind = "email"; actionField = ""; actionFor = message }) { Text("Email draft") }
+                                    TextButton(onClick = { actionKind = "sms"; actionField = ""; actionFor = message }) { Text("Message draft") }
+                                }
+                                if (filesOn) {
+                                    TextButton(onClick = { actionKind = "file"; actionField = ""; actionFor = message }) { Text("Save file") }
+                                }
+                            }
+                        }
+                    }
                 }
                 item(key = "streaming") {
                     if (streaming.isNotEmpty()) Bubble(assistant, streaming, color)
@@ -130,6 +151,60 @@ fun ChatScreen(assistant: String, color: Color, onBack: () -> Unit) {
                 }
             }
         }
+    }
+
+    actionFor?.let { m ->
+        AlertDialog(
+            onDismissRequest = { actionFor = null },
+            title = {
+                Text(
+                    when (actionKind) {
+                        "email" -> "Prepare an email draft"
+                        "sms" -> "Prepare a message draft"
+                        else -> "Save as a text file"
+                    }
+                )
+            },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        actionField, { actionField = it }, singleLine = true,
+                        label = {
+                            Text(
+                                when (actionKind) {
+                                    "email" -> "To (email address)"
+                                    "sms" -> "Phone number"
+                                    else -> "File name, like reply.txt"
+                                }
+                            )
+                        }
+                    )
+                    Text("This AI reply will be used as the text.", fontSize = 12.sp)
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = actionField.isNotBlank(),
+                    onClick = {
+                        val value = actionField.trim()
+                        when (actionKind) {
+                            "email" -> {
+                                prepareEmail(value, m.text.lines().firstOrNull().orEmpty().take(60), m.text)
+                                status = "Email draft is waiting in Actions."
+                            }
+                            "sms" -> {
+                                prepareMessage(value, m.text)
+                                status = "Message draft is waiting in Actions."
+                            }
+                            else -> status = FileTools.create(context, value, m.text)
+                        }
+                        actionFor = null
+                        actionField = ""
+                    }
+                ) { Text("OK") }
+            },
+            dismissButton = { TextButton(onClick = { actionFor = null }) { Text("Cancel") } }
+        )
     }
 
     toDelete?.let { chat ->

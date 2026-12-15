@@ -17,7 +17,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+
+@Composable
+private fun Bubble(label: String, text: String, tint: Color) {
+    Column(
+        Modifier.fillMaxWidth().padding(vertical = 4.dp)
+            .background(Color(0xFF241F42), RoundedCornerShape(12.dp))
+            .padding(12.dp)
+    ) {
+        Text(label, color = tint, fontSize = 12.sp)
+        Text(text)
+    }
+}
 
 @Composable
 fun ChatScreen(assistant: String, color: Color, onBack: () -> Unit) {
@@ -28,19 +41,30 @@ fun ChatScreen(assistant: String, color: Color, onBack: () -> Unit) {
     var chatId by rememberSaveable { mutableLongStateOf(-1L) }
     var draft by rememberSaveable { mutableStateOf("") }
     var toDelete by remember { mutableStateOf<Chat?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("") }
+    var streaming by remember { mutableStateOf("") }
     val chats by remember { dao.chats(assistant) }.collectAsState(emptyList())
     val messages by remember(chatId) { dao.messages(chatId) }.collectAsState(emptyList())
     val listState = rememberLazyListState()
     val goBack = { if (chatId == -1L) onBack() else { chatId = -1L; draft = "" } }
 
     BackHandler { goBack() }
-    LaunchedEffect(messages.size) {
-        if (messages.isNotEmpty()) listState.scrollToItem(messages.size - 1)
+    DisposableEffect(Unit) { onDispose { ChatEngine.cancel() } }
+    LaunchedEffect(messages.size, streaming.length) {
+        val count = messages.size + if (streaming.isNotEmpty()) 1 else 0
+        if (count > 0) listState.scrollToItem(count - 1)
     }
 
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp)) {
         TextButton(onClick = goBack) { Text("Back") }
         Text(assistant, color = color, fontSize = 24.sp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Model: ${ChatEngine.activeModel ?: "none loaded"}", fontSize = 12.sp, modifier = Modifier.weight(1f))
+            if (ChatEngine.activeModel != null && !busy) {
+                TextButton(onClick = { ChatEngine.unload() }) { Text("Unload") }
+            }
+        }
 
         if (chatId == -1L) {
             Button(onClick = { chatId = 0L }) { Text("New chat") }
@@ -54,34 +78,56 @@ fun ChatScreen(assistant: String, color: Color, onBack: () -> Unit) {
                 }
             }
         } else {
-            Text("No AI model yet. Messages are saved, but get no reply.", fontSize = 12.sp)
             LazyColumn(Modifier.weight(1f), state = listState) {
                 items(messages, key = { it.id }) { message ->
-                    Text(
-                        message.text,
-                        Modifier.fillMaxWidth().padding(vertical = 4.dp)
-                            .background(Color(0xFF241F42), RoundedCornerShape(12.dp))
-                            .padding(12.dp)
-                    )
+                    Bubble(if (message.fromUser) "You" else assistant, message.text, color)
+                }
+                item(key = "streaming") {
+                    if (streaming.isNotEmpty()) Bubble(assistant, streaming, color)
                 }
             }
+            if (status.isNotEmpty()) Text(status, fontSize = 12.sp)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(draft, { draft = it }, Modifier.weight(1f), placeholder = { Text("Message") }, maxLines = 4)
-                TextButton(
-                    enabled = draft.isNotBlank(),
-                    onClick = {
-                        val text = draft.trim()
-                        draft = ""
-                        scope.launch {
-                            var id = chatId
-                            if (id == 0L) {
-                                id = dao.addChat(Chat(title = text.take(40), assistant = assistant))
-                                chatId = id
+                if (busy) {
+                    TextButton(onClick = { ChatEngine.cancel() }) { Text("Stop") }
+                } else {
+                    TextButton(
+                        enabled = draft.isNotBlank(),
+                        onClick = {
+                            val text = draft.trim()
+                            draft = ""
+                            scope.launch {
+                                var id = chatId
+                                if (id == 0L) {
+                                    id = dao.addChat(Chat(title = text.take(40), assistant = assistant))
+                                    chatId = id
+                                }
+                                dao.addMessage(Message(chatId = id, fromUser = true, text = text))
+                                busy = true
+                                streaming = ""
+                                status = "Loading model..."
+                                val loadError = ChatEngine.ensureLoaded(context, assistant)
+                                if (loadError.isNotEmpty()) {
+                                    status = loadError
+                                    busy = false
+                                    return@launch
+                                }
+                                status = "Thinking..."
+                                val history = dao.messages(id).first()
+                                val prompt = ChatEngine.buildPrompt(assistant, history)
+                                val error = ChatEngine.reply(prompt) { streaming = it; status = "" }
+                                val answer = streaming.trim()
+                                if (answer.isNotEmpty()) {
+                                    dao.addMessage(Message(chatId = id, fromUser = false, text = answer))
+                                }
+                                streaming = ""
+                                status = error
+                                busy = false
                             }
-                            dao.addMessage(Message(chatId = id, fromUser = true, text = text))
                         }
-                    }
-                ) { Text("Send") }
+                    ) { Text("Send") }
+                }
             }
         }
     }

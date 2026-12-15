@@ -55,8 +55,11 @@ class MainActivity : ComponentActivity() {
             MaterialTheme(colorScheme = darkColorScheme(background = Ink, surface = Panel)) {
                 Surface(Modifier.fillMaxSize(), color = Ink) {
                     var open by rememberSaveable { mutableIntStateOf(-1) }
+                    var setupDone by remember { mutableStateOf(prefs.getBoolean("setup_done", false)) }
                     var textScale by remember { mutableFloatStateOf(prefs.getFloat("textScale", 1f)) }
-                    when (open) {
+                    if (!setupDone) {
+                        SetupScreen { setupDone = true }
+                    } else when (open) {
                         -1 -> Dashboard { open = it }
                         -2 -> SettingsScreen(
                             textScale,
@@ -67,6 +70,7 @@ class MainActivity : ComponentActivity() {
                             onBack = { open = -1 }
                         )
                         -3 -> ModelsScreen { open = -1 }
+                        -4 -> SetupScreen { open = -1 }
                         else -> {
                             val density = LocalDensity.current
                             CompositionLocalProvider(
@@ -95,6 +99,7 @@ fun Dashboard(onOpen: (Int) -> Unit) {
             Text("Active model: ${ChatEngine.activeModel ?: "none loaded"}")
             Row {
                 TextButton(onClick = { onOpen(-3) }) { Text("Models") }
+                TextButton(onClick = { onOpen(-4) }) { Text("Setup") }
                 TextButton(onClick = { onOpen(-2) }) { Text("Settings") }
             }
         }

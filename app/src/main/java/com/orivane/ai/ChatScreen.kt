@@ -1,8 +1,9 @@
- package com.orivane.ai
+package com.orivane.ai
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -19,7 +20,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 @Composable
@@ -47,22 +47,31 @@ fun ChatScreen(assistant: String, color: Color, onBack: () -> Unit) {
     var chatId by rememberSaveable { mutableLongStateOf(-1L) }
     var draft by rememberSaveable { mutableStateOf("") }
     var toDelete by remember { mutableStateOf<Chat?>(null) }
-    var busy by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf("") }
-    var streaming by remember { mutableStateOf("") }
+    var note by remember { mutableStateOf("") }
+    var follow by remember { mutableStateOf(true) }
     var actionFor by remember { mutableStateOf<Message?>(null) }
     var actionKind by remember { mutableStateOf("") }
     var actionField by remember { mutableStateOf("") }
     val chats by remember { dao.chats(assistant) }.collectAsState(emptyList())
     val messages by remember(chatId) { dao.messages(chatId) }.collectAsState(emptyList())
     val listState = rememberLazyListState()
+    val busy = ChatEngine.busy
+    val showStreaming = ChatEngine.streaming.isNotEmpty() && ChatEngine.streamingChat == chatId
     val goBack = { if (chatId == -1L) onBack() else { chatId = -1L; draft = "" } }
 
     BackHandler { goBack() }
-    DisposableEffect(Unit) { onDispose { ChatEngine.cancel() } }
-    LaunchedEffect(messages.size, streaming.length) {
-        val count = messages.size + if (streaming.isNotEmpty()) 1 else 0
-        if (count > 0) listState.scrollToItem(count - 1)
+
+    // Remember whether the reader is at the bottom (follow the answer) or reading higher up.
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.isScrollInProgress }.collect { moving ->
+            if (!moving) follow = !listState.canScrollForward
+        }
+    }
+    LaunchedEffect(messages.size) {
+        if (messages.isNotEmpty() && follow) listState.scrollToItem(messages.size - 1)
+    }
+    LaunchedEffect(ChatEngine.streaming.length) {
+        if (showStreaming && follow) listState.scrollBy(1_000_000f)
     }
 
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp)) {
@@ -104,10 +113,11 @@ fun ChatScreen(assistant: String, color: Color, onBack: () -> Unit) {
                     }
                 }
                 item(key = "streaming") {
-                    if (streaming.isNotEmpty()) Bubble(assistant, streaming, color)
+                    if (showStreaming) Bubble(assistant, ChatEngine.streaming, color)
                 }
             }
-            if (status.isNotEmpty()) Text(status, fontSize = 12.sp)
+            val line = note.ifEmpty { ChatEngine.status }
+            if (line.isNotEmpty()) Text(line, fontSize = 12.sp)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(draft, { draft = it }, Modifier.weight(1f), placeholder = { Text("Message") }, maxLines = 4)
                 if (busy) {
@@ -118,34 +128,9 @@ fun ChatScreen(assistant: String, color: Color, onBack: () -> Unit) {
                         onClick = {
                             val text = draft.trim()
                             draft = ""
-                            scope.launch {
-                                var id = chatId
-                                if (id == 0L) {
-                                    id = dao.addChat(Chat(title = text.take(40), assistant = assistant))
-                                    chatId = id
-                                }
-                                dao.addMessage(Message(chatId = id, fromUser = true, text = text))
-                                busy = true
-                                streaming = ""
-                                status = "Loading model..."
-                                val loadError = ChatEngine.ensureLoaded(context, assistant)
-                                if (loadError.isNotEmpty()) {
-                                    status = loadError
-                                    busy = false
-                                    return@launch
-                                }
-                                status = "Thinking..."
-                                val history = dao.messages(id).first()
-                                val prompt = ChatEngine.buildPrompt(assistant, history)
-                                val error = ChatEngine.reply(prompt) { streaming = it; status = "" }
-                                val answer = streaming.trim()
-                                if (answer.isNotEmpty()) {
-                                    dao.addMessage(Message(chatId = id, fromUser = false, text = answer))
-                                }
-                                streaming = ""
-                                status = error
-                                busy = false
-                            }
+                            note = ""
+                            follow = true
+                            ChatEngine.send(context, assistant, chatId, text) { chatId = it }
                         }
                     ) { Text("Send") }
                 }
@@ -190,13 +175,13 @@ fun ChatScreen(assistant: String, color: Color, onBack: () -> Unit) {
                         when (actionKind) {
                             "email" -> {
                                 prepareEmail(value, m.text.lines().firstOrNull().orEmpty().take(60), m.text)
-                                status = "Email draft is waiting in Actions."
+                                note = "Email draft is waiting in Actions."
                             }
                             "sms" -> {
                                 prepareMessage(value, m.text)
-                                status = "Message draft is waiting in Actions."
+                                note = "Message draft is waiting in Actions."
                             }
-                            else -> status = FileTools.create(context, value, m.text)
+                            else -> note = FileTools.create(context, value, m.text)
                         }
                         actionFor = null
                         actionField = ""
@@ -222,3 +207,4 @@ fun ChatScreen(assistant: String, color: Color, onBack: () -> Unit) {
         )
     }
 }
+        

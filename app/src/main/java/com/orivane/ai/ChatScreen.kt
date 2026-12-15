@@ -1,5 +1,7 @@
 package com.orivane.ai
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.horizontalScroll
@@ -28,13 +30,17 @@ fun assistantColor(name: String) = when (name) {
 }
 
 @Composable
-private fun Bubble(label: String, text: String, tint: Color, extra: @Composable ColumnScope.() -> Unit = {}) {
+private fun Bubble(
+    label: String, text: String, tint: Color, attachment: String? = null,
+    extra: @Composable ColumnScope.() -> Unit = {}
+) {
     Column(
         Modifier.fillMaxWidth().padding(vertical = 4.dp)
             .background(Color(0xFF241F42), RoundedCornerShape(12.dp))
             .padding(12.dp)
     ) {
         Text(label, color = tint, fontSize = 12.sp)
+        if (attachment != null) Text("Attached: $attachment", color = tint, fontSize = 12.sp)
         Text(text)
         extra()
     }
@@ -54,6 +60,7 @@ fun ChatScreen(
     var note by remember { mutableStateOf("") }
     var follow by remember { mutableStateOf(true) }
     var pick by remember { mutableStateOf(false) }
+    var attached by remember { mutableStateOf<Triple<String, String, Boolean>?>(null) }
     var actionFor by remember { mutableStateOf<Message?>(null) }
     var actionKind by remember { mutableStateOf("") }
     var actionField by remember { mutableStateOf("") }
@@ -62,6 +69,18 @@ fun ChatScreen(
     val busy = ChatEngine.busy
     val color = assistantColor(assistant)
     val showStreaming = chatId != 0L && ChatEngine.streaming.isNotEmpty() && ChatEngine.streamingChat == chatId
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            try {
+                val file = loadAttachment(context, uri)
+                attached = file
+                note = if (file.third) "Only the first $MAX_ATTACH_CHARS characters were attached." else ""
+            } catch (e: Exception) {
+                note = e.message ?: "Could not read that file."
+            }
+        }
+    }
 
     LaunchedEffect(chatId) { note = ""; follow = true }
     LaunchedEffect(listState) {
@@ -89,7 +108,9 @@ fun ChatScreen(
                     item { Text("Ask anything. Pick an AI below before your first message.", Modifier.padding(16.dp)) }
                 }
                 items(messages, key = { it.id }) { message ->
-                    Bubble(if (message.fromUser) "You" else assistant, message.text, color) {
+                    val parsed = parseMessage(message.text)
+                    val fileLabel = parsed.fileName?.let { "$it (${parsed.fileContent.length} characters)" }
+                    Bubble(if (message.fromUser) "You" else assistant, parsed.text, color, fileLabel) {
                         if (!message.fromUser && !busy && (emailOn || filesOn)) {
                             Row(Modifier.horizontalScroll(rememberScrollState())) {
                                 if (emailOn) {
@@ -134,19 +155,28 @@ fun ChatScreen(
                 }
                 Text("Model: ${ChatEngine.activeModel ?: "none loaded"}", fontSize = 11.sp)
             }
+            attached?.let { file ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Attached: ${file.first} (${file.second.length} characters)", Modifier.weight(1f), fontSize = 12.sp)
+                    TextButton(onClick = { attached = null; note = "" }) { Text("Remove") }
+                }
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(enabled = !busy, onClick = { picker.launch(arrayOf("*/*")) }) { Text("+") }
                 OutlinedTextField(draft, { draft = it }, Modifier.weight(1f), placeholder = { Text("Message") }, maxLines = 4)
                 if (busy) {
                     TextButton(onClick = { ChatEngine.cancel() }) { Text("Stop") }
                 } else {
                     TextButton(
-                        enabled = draft.isNotBlank(),
+                        enabled = draft.isNotBlank() || attached != null,
                         onClick = {
-                            val text = draft.trim()
+                            val file = attached
+                            val text = draft.trim().ifEmpty { "Please read this file and summarize it." }
                             draft = ""
+                            attached = null
                             note = ""
                             follow = true
-                            ChatEngine.send(context, assistant, chatId, text) { onChat(it) }
+                            ChatEngine.send(context, assistant, chatId, text, file?.first, file?.second ?: "") { onChat(it) }
                         }
                     ) { Text("Send") }
                 }

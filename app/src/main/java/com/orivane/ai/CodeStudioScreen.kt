@@ -20,6 +20,7 @@ fun CodeStudioScreen(onBack: () -> Unit) {
     var projectPath by rememberSaveable { mutableStateOf<String?>(null) }
     var dirPath by rememberSaveable { mutableStateOf<String?>(null) }
     var openPath by rememberSaveable { mutableStateOf<String?>(null) }
+    var previewPath by rememberSaveable { mutableStateOf<String?>(null) }
     var tick by remember { mutableIntStateOf(0) }
     var dialog by remember { mutableStateOf("") }
     var target by remember { mutableStateOf<File?>(null) }
@@ -42,14 +43,14 @@ fun CodeStudioScreen(onBack: () -> Unit) {
             onBack()
         }
     }
-    BackHandler(enabled = openPath == null) { goBack() }
+    BackHandler(enabled = openPath == null && previewPath == null) { goBack() }
 
     fun finish(result: String) {
         message = result
         if (result.isEmpty()) { dialog = ""; input = ""; tick++ }
     }
 
-    if (openPath == null) {
+    if (openPath == null && previewPath == null) {
         Column(
             Modifier.fillMaxSize().safeDrawingPadding()
                 .verticalScroll(rememberScrollState()).padding(20.dp),
@@ -81,12 +82,14 @@ fun CodeStudioScreen(onBack: () -> Unit) {
                 }
                 if (items.isEmpty()) Text("This folder is empty.")
                 for (f in items) {
+                    val isPage = f.isFile && (f.extension.equals("html", true) || f.extension.equals("htm", true))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (f.isDirectory) {
                             TextButton(modifier = Modifier.weight(1f), onClick = { dirPath = f.path }) { Text("[folder] ${f.name}") }
                         } else {
                             TextButton(modifier = Modifier.weight(1f), onClick = { openPath = f.path }) { Text(f.name) }
                         }
+                        if (isPage) TextButton(onClick = { previewPath = f.path }) { Text("Preview") }
                         TextButton(onClick = { target = f; input = f.name; dialog = "rename"; message = "" }) { Text("Rename") }
                         TextButton(onClick = { target = f; dialog = "delete" }) { Text("Delete") }
                     }
@@ -146,4 +149,8 @@ fun CodeStudioScreen(onBack: () -> Unit) {
     }
 
     openPath?.let { path -> CodeEditor(File(path)) { openPath = null; tick++ } }
+    previewPath?.let { path ->
+        val page = File(path)
+        PreviewScreen(page, project ?: page.parentFile ?: page) { previewPath = null }
+    }
 }

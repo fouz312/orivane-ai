@@ -1,11 +1,12 @@
 # Orivane progress
-- Completed: Stages 1-4; Steps 5.1-5.5; chat compression + attachments; sidebar layout + auto-download
-- Current: chat fixes (copy/edit, copy boxes, auto names, effort, picker, background service, chat queue)
-- Created: WorkService.kt
-- Modified: Database.kt, ChatEngine.kt, ChatScreen.kt, AndroidManifest.xml
-- Build failure fixed by replacing ChatEngine.kt (stray brace at line 251)
+- Completed: Stages 1-4; Steps 5.1-5.5; chat compression, attachments, copy/edit, copy boxes, auto names, effort, picker, background service
+- Current: local account, new settings, themes, crash report screen
+- Created: Themes.kt, Account.kt
+- Modified: Settings.kt, MainActivity.kt
 - Untested: all of this; Kotlin not compile-checked
-- Removed: email/message/save-file buttons under AI replies (Actions screen still has the manual tools)
-- Chats run one at a time (one model in RAM); others wait in a queue
-- Not done yet: settings redesign, themes, local account, rename Code Studio to Orivane Code + new UI, image attachments (needs a vision model), web search through the browser, crash log screen, auto-apply switch for the coding agent
-- Next: MainActivity/settings/themes/account/rename
+- Account: name + optional 4-digit PIN (hashed), stored only on device; PIN asked on app start
+- Themes: 5 dark themes only (other screens still use some fixed dark colours)
+- Settings > About shows why Android closed the app and the last crash message (send it when the app crashes)
+- Sidebar says "Orivane Code"; the title inside the Code Studio screen still says "Code Studio"
+- Not done yet: Orivane Code redesign (Claude-Code-style) and inner rename, image attachments (needs a vision model), web search through the browser, auto-apply switch for the coding agent, light theme
+- Next: Orivane Code redesign

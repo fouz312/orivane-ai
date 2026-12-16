@@ -1,12 +1,8 @@
 # Orivane progress
-- Completed: Stages 1-4; Steps 5.1-5.5; chat compression, attachments, copy/edit, copy boxes, auto names, effort, picker, background service
-- Current: local account, new settings, themes, crash report screen
-- Created: Themes.kt, Account.kt
-- Modified: Settings.kt, MainActivity.kt
+- Completed: Stages 1-4; Steps 5.1-5.5; chat features; account, themes, settings, crash report
+- Current: Orivane Code redesign (explorer | editor | AI panel; tabs Files/Editor/AI on narrow screens)
+- Modified: CodeStudioScreen.kt (rewritten, same function name)
 - Untested: all of this; Kotlin not compile-checked
-- Account: name + optional 4-digit PIN (hashed), stored only on device; PIN asked on app start
-- Themes: 5 dark themes only (other screens still use some fixed dark colours)
-- Settings > About shows why Android closed the app and the last crash message (send it when the app crashes)
-- Sidebar says "Orivane Code"; the title inside the Code Studio screen still says "Code Studio"
-- Not done yet: Orivane Code redesign (Claude-Code-style) and inner rename, image attachments (needs a vision model), web search through the browser, auto-apply switch for the coding agent, light theme
-- Next: Orivane Code redesign
+- Limits: one open file at a time (no tabs yet, to avoid losing unsaved edits); AI panel hidden by default on wide screens
+- Not done yet: editor tabs (needs changes inside CodeEditor.kt), image attachments (needs a vision model), web search via browser, auto-apply switch for the coding agent, light theme, terminal, ZIP, GitHub
+- Next: editor tabs, or terminal (Step 5.6)

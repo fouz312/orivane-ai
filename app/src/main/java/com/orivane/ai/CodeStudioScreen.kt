@@ -1,6 +1,7 @@
 package com.orivane.ai
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -12,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import java.io.File
 
 @Composable
@@ -21,7 +23,8 @@ fun CodeStudioScreen(onBack: () -> Unit) {
     var dirPath by rememberSaveable { mutableStateOf<String?>(null) }
     var openPath by rememberSaveable { mutableStateOf<String?>(null) }
     var previewPath by rememberSaveable { mutableStateOf<String?>(null) }
-    var agentOpen by rememberSaveable { mutableStateOf(false) }
+    var showAgent by rememberSaveable { mutableStateOf(false) }
+    var pane by rememberSaveable { mutableStateOf("files") }
     var tick by remember { mutableIntStateOf(0) }
     var dialog by remember { mutableStateOf("") }
     var target by remember { mutableStateOf<File?>(null) }
@@ -32,70 +35,155 @@ fun CodeStudioScreen(onBack: () -> Unit) {
     val dir = dirPath?.let { File(it) }
     val projects = remember(tick) { CodeProjects.projects(context) }
     val items = remember(tick, dirPath) { dir?.let { CodeProjects.children(it) } ?: emptyList() }
-    val explorerVisible = openPath == null && previewPath == null && !agentOpen
+    val editing = openPath != null
+    val panel = MaterialTheme.colorScheme.surface
+
+    LaunchedEffect(showAgent, pane) {
+        while (showAgent || pane == "ai") {
+            delay(2500)
+            tick++
+        }
+    }
+
+    fun leaveProject() {
+        projectPath = null
+        dirPath = null
+        openPath = null
+        message = ""
+    }
 
     fun goBack() {
         message = ""
         if (project != null && dir != null && dir.canonicalPath != project.canonicalPath) {
             dirPath = dir.parentFile?.path
         } else if (project != null) {
-            projectPath = null
-            dirPath = null
+            leaveProject()
         } else {
             onBack()
         }
     }
-    BackHandler(enabled = explorerVisible) { goBack() }
+    BackHandler(enabled = previewPath == null) { goBack() }
 
     fun finish(result: String) {
         message = result
         if (result.isEmpty()) { dialog = ""; input = ""; tick++ }
     }
 
-    if (explorerVisible) {
+    val previewing = previewPath
+    if (previewing != null) {
+        val page = File(previewing)
+        PreviewScreen(page, project ?: page.parentFile ?: page) { previewPath = null }
+    } else if (project == null || dir == null) {
         Column(
             Modifier.fillMaxSize().safeDrawingPadding()
                 .verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             TextButton(onClick = { goBack() }) { Text("Back") }
-            Text("Code Studio", fontSize = 28.sp)
+            Text("Orivane Code", fontSize = 28.sp)
             if (message.isNotEmpty()) Text(message)
-
-            if (project == null) {
-                Button(onClick = { dialog = "project"; input = ""; message = "" }) { Text("New project") }
-                if (projects.isEmpty()) Text("No projects yet.")
-                for (p in projects) {
+            Button(onClick = { dialog = "project"; input = ""; message = "" }) { Text("New project") }
+            if (projects.isEmpty()) Text("No projects yet.")
+            for (p in projects) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(
+                        modifier = Modifier.weight(1f),
+                        onClick = { projectPath = p.path; dirPath = p.path; message = ""; pane = "files" }
+                    ) { Text(p.name) }
+                    TextButton(onClick = { target = p; dialog = "deleteProject" }) { Text("Delete") }
+                }
+            }
+        }
+    } else {
+        val explorer: @Composable () -> Unit = {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(8.dp)) {
+                Text("Explorer", fontSize = 12.sp)
+                Text("/" + dir.relativeTo(project).path, fontSize = 12.sp)
+                Row {
+                    TextButton(enabled = !editing, onClick = { dialog = "file"; input = ""; message = "" }) { Text("New file") }
+                    TextButton(enabled = !editing, onClick = { dialog = "folder"; input = ""; message = "" }) { Text("New folder") }
+                }
+                if (message.isNotEmpty()) Text(message, fontSize = 12.sp)
+                if (editing) Text("Close the open file (Back in the editor) before opening or changing other files.", fontSize = 11.sp)
+                if (dir.canonicalPath != project.canonicalPath) {
+                    TextButton(onClick = { dirPath = dir.parentFile?.path }) { Text("..") }
+                }
+                if (items.isEmpty()) Text("This folder is empty.", fontSize = 12.sp)
+                for (f in items) key(f.path) {
+                    var menu by remember { mutableStateOf(false) }
+                    val isPage = f.isFile && (f.extension.equals("html", true) || f.extension.equals("htm", true))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         TextButton(
                             modifier = Modifier.weight(1f),
-                            onClick = { projectPath = p.path; dirPath = p.path; message = "" }
-                        ) { Text(p.name) }
-                        TextButton(onClick = { target = p; dialog = "deleteProject" }) { Text("Delete") }
+                            enabled = f.isDirectory || !editing,
+                            onClick = {
+                                if (f.isDirectory) dirPath = f.path else { openPath = f.path; pane = "editor" }
+                            }
+                        ) { Text(if (f.isDirectory) "[folder] ${f.name}" else f.name, maxLines = 1) }
+                        Box {
+                            TextButton(enabled = !editing, onClick = { menu = true }) { Text("⋮") }
+                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                if (isPage) {
+                                    DropdownMenuItem(text = { Text("Preview") }, onClick = { menu = false; previewPath = f.path })
+                                }
+                                DropdownMenuItem(text = { Text("Rename") }, onClick = {
+                                    menu = false; target = f; input = f.name; dialog = "rename"; message = ""
+                                })
+                                DropdownMenuItem(text = { Text("Delete") }, onClick = {
+                                    menu = false; target = f; dialog = "delete"
+                                })
+                            }
+                        }
                     }
                 }
-            } else if (dir != null) {
-                Text("Project: ${project.name}", fontSize = 16.sp)
-                Text("Folder: /" + dir.relativeTo(project).path, fontSize = 12.sp)
-                Row {
-                    Button(onClick = { dialog = "file"; input = ""; message = "" }) { Text("New file") }
-                    Spacer(Modifier.width(8.dp))
-                    OutlinedButton(onClick = { dialog = "folder"; input = ""; message = "" }) { Text("New folder") }
-                    Spacer(Modifier.width(8.dp))
-                    OutlinedButton(onClick = { agentOpen = true }) { Text("AI agent") }
+            }
+        }
+
+        val editorPane: @Composable () -> Unit = {
+            Box(Modifier.fillMaxSize()) {
+                val p = openPath
+                if (p != null) {
+                    key(p) { CodeEditor(File(p)) { openPath = null; pane = "files"; tick++ } }
+                } else {
+                    Text("Open a file from the explorer to start editing.", Modifier.padding(16.dp))
                 }
-                if (items.isEmpty()) Text("This folder is empty.")
-                for (f in items) {
-                    val isPage = f.isFile && (f.extension.equals("html", true) || f.extension.equals("htm", true))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (f.isDirectory) {
-                            TextButton(modifier = Modifier.weight(1f), onClick = { dirPath = f.path }) { Text("[folder] ${f.name}") }
-                        } else {
-                            TextButton(modifier = Modifier.weight(1f), onClick = { openPath = f.path }) { Text(f.name) }
+            }
+        }
+
+        val agentPane: @Composable () -> Unit = {
+            AgentScreen(project) { showAgent = false; pane = "files" }
+        }
+
+        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+            val wide = maxWidth >= 700.dp
+            Column(Modifier.fillMaxSize()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(enabled = !editing, onClick = { leaveProject() }) { Text("Projects") }
+                    Text("Orivane Code  ·  ${project.name}", Modifier.weight(1f), fontSize = 16.sp, maxLines = 1)
+                    if (wide) {
+                        TextButton(onClick = { showAgent = !showAgent }) { Text(if (showAgent) "Hide AI" else "Show AI") }
+                    }
+                }
+                if (wide) {
+                    Row(Modifier.weight(1f).fillMaxWidth()) {
+                        Box(Modifier.width(210.dp).fillMaxHeight().background(panel)) { explorer() }
+                        Box(Modifier.weight(1f).fillMaxHeight()) { editorPane() }
+                        if (showAgent) {
+                            Box(Modifier.width(320.dp).fillMaxHeight().background(panel)) { agentPane() }
                         }
-                        if (isPage) TextButton(onClick = { previewPath = f.path }) { Text("Preview") }
-                        TextButton(onClick = { target = f; input = f.name; dialog = "rename"; message = "" }) { Text("Rename") }
-                        TextButton(onClick = { target = f; dialog = "delete" }) { Text("Delete") }
+                    }
+                } else {
+                    Row {
+                        for ((id, label) in listOf("files" to "Files", "editor" to "Editor", "ai" to "AI")) {
+                            TextButton(onClick = { pane = id }) { Text(if (pane == id) "● $label" else label) }
+                        }
+                    }
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                        when (pane) {
+                            "editor" -> editorPane()
+                            "ai" -> agentPane()
+                            else -> explorer()
+                        }
                     }
                 }
             }
@@ -150,14 +238,5 @@ fun CodeStudioScreen(onBack: () -> Unit) {
             },
             dismissButton = { TextButton(onClick = { dialog = "" }) { Text("Cancel") } }
         )
-    }
-
-    openPath?.let { path -> CodeEditor(File(path)) { openPath = null; tick++ } }
-    previewPath?.let { path ->
-        val page = File(path)
-        PreviewScreen(page, project ?: page.parentFile ?: page) { previewPath = null }
-    }
-    if (agentOpen && project != null) {
-        AgentScreen(project) { agentOpen = false; tick++ }
     }
 }

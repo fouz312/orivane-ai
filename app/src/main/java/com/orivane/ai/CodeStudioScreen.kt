@@ -16,6 +16,12 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import java.io.File
 
+// Keeps a pane alive (so nothing is lost) but shows it only when it is selected.
+@Composable
+private fun Pane(visible: Boolean, content: @Composable () -> Unit) {
+    Box(if (visible) Modifier.fillMaxSize() else Modifier.size(0.dp)) { content() }
+}
+
 @Composable
 fun CodeStudioScreen(onBack: () -> Unit) {
     val context = LocalContext.current
@@ -24,6 +30,7 @@ fun CodeStudioScreen(onBack: () -> Unit) {
     var openPath by rememberSaveable { mutableStateOf<String?>(null) }
     var previewPath by rememberSaveable { mutableStateOf<String?>(null) }
     var showAgent by rememberSaveable { mutableStateOf(false) }
+    var showTerminal by rememberSaveable { mutableStateOf(false) }
     var pane by rememberSaveable { mutableStateOf("files") }
     var tick by remember { mutableIntStateOf(0) }
     var dialog by remember { mutableStateOf("") }
@@ -38,8 +45,8 @@ fun CodeStudioScreen(onBack: () -> Unit) {
     val editing = openPath != null
     val panel = MaterialTheme.colorScheme.surface
 
-    LaunchedEffect(showAgent, pane) {
-        while (showAgent || pane == "ai") {
+    LaunchedEffect(showAgent, showTerminal, pane) {
+        while (showAgent || showTerminal || pane == "ai" || pane == "terminal") {
             delay(2500)
             tick++
         }
@@ -154,6 +161,10 @@ fun CodeStudioScreen(onBack: () -> Unit) {
             AgentScreen(project) { showAgent = false; pane = "files" }
         }
 
+        val terminalPane: @Composable () -> Unit = {
+            key(project.path) { TerminalPane(project) { tick++ } }
+        }
+
         BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
             val wide = maxWidth >= 700.dp
             Column(Modifier.fillMaxSize()) {
@@ -161,29 +172,34 @@ fun CodeStudioScreen(onBack: () -> Unit) {
                     TextButton(enabled = !editing, onClick = { leaveProject() }) { Text("Projects") }
                     Text("Orivane Code  ·  ${project.name}", Modifier.weight(1f), fontSize = 16.sp, maxLines = 1)
                     if (wide) {
+                        TextButton(onClick = { showTerminal = !showTerminal }) { Text(if (showTerminal) "Hide terminal" else "Terminal") }
                         TextButton(onClick = { showAgent = !showAgent }) { Text(if (showAgent) "Hide AI" else "Show AI") }
                     }
                 }
                 if (wide) {
                     Row(Modifier.weight(1f).fillMaxWidth()) {
                         Box(Modifier.width(210.dp).fillMaxHeight().background(panel)) { explorer() }
-                        Box(Modifier.weight(1f).fillMaxHeight()) { editorPane() }
+                        Column(Modifier.weight(1f).fillMaxHeight()) {
+                            Box(Modifier.weight(1f).fillMaxWidth()) { editorPane() }
+                            if (showTerminal) {
+                                Box(Modifier.fillMaxWidth().height(240.dp).background(panel)) { terminalPane() }
+                            }
+                        }
                         if (showAgent) {
                             Box(Modifier.width(320.dp).fillMaxHeight().background(panel)) { agentPane() }
                         }
                     }
                 } else {
                     Row {
-                        for ((id, label) in listOf("files" to "Files", "editor" to "Editor", "ai" to "AI")) {
+                        for ((id, label) in listOf("files" to "Files", "editor" to "Editor", "ai" to "AI", "terminal" to "Terminal")) {
                             TextButton(onClick = { pane = id }) { Text(if (pane == id) "● $label" else label) }
                         }
                     }
                     Box(Modifier.weight(1f).fillMaxWidth()) {
-                        when (pane) {
-                            "editor" -> editorPane()
-                            "ai" -> agentPane()
-                            else -> explorer()
-                        }
+                        Pane(pane == "files") { explorer() }
+                        Pane(pane == "editor") { editorPane() }
+                        Pane(pane == "ai") { agentPane() }
+                        Pane(pane == "terminal") { terminalPane() }
                     }
                 }
             }

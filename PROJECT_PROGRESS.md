@@ -1,10 +1,11 @@
 # Orivane progress
-- Completed: Stages 1-4; Steps 5.1-5.5 written; bug fixes; sidebar layout + auto-download (build green)
-- Current: chat compression and file attachments (added before Step 5.6)
-- Modified: ChatEngine.kt, ChatScreen.kt
-- Untested: everything on a device; Kotlin not compile-checked
-- Compression: summary of old messages kept in app preferences ("summaries"), not in the database; not deleted when a chat is deleted
-- Attachments: text files only, first 4,000 characters, one file per message; stored inside the message text
-- Agent (Agent.kt) calls LlamaEngine directly and is unaffected
-- Not implemented: PDFs/images as attachments, terminal, tabs, code formatting, ZIP, GitHub, Voice Dubbing, Movie Studio
-- Next: Step 5.6 (restricted terminal)
+- Completed: Stages 1-4; Steps 5.1-5.5; chat compression + attachments; sidebar layout + auto-download
+- Current: chat fixes (copy/edit, copy boxes, auto names, effort, picker, background service, chat queue)
+- Created: WorkService.kt
+- Modified: Database.kt, ChatEngine.kt, ChatScreen.kt, AndroidManifest.xml
+- Build failure fixed by replacing ChatEngine.kt (stray brace at line 251)
+- Untested: all of this; Kotlin not compile-checked
+- Removed: email/message/save-file buttons under AI replies (Actions screen still has the manual tools)
+- Chats run one at a time (one model in RAM); others wait in a queue
+- Not done yet: settings redesign, themes, local account, rename Code Studio to Orivane Code + new UI, image attachments (needs a vision model), web search through the browser, crash log screen, auto-apply switch for the coding agent
+- Next: MainActivity/settings/themes/account/rename

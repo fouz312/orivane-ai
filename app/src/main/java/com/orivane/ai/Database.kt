@@ -42,6 +42,15 @@ interface ChatDao {
     @Insert suspend fun addMessage(message: Message)
     @Delete suspend fun deleteChat(chat: Chat)
     @Query("DELETE FROM chats") suspend fun deleteAllChats()
+
+    @Query("UPDATE chats SET title = :title WHERE id = :id")
+    suspend fun setTitle(id: Long, title: String)
+
+    @Query("UPDATE chats SET assistant = :assistant WHERE id = :id")
+    suspend fun setAssistant(id: Long, assistant: String)
+
+    @Query("DELETE FROM messages WHERE chatId = :chatId AND id >= :fromId")
+    suspend fun deleteMessagesFrom(chatId: Long, fromId: Long)
 }
 
 @Database(entities = [Chat::class, Message::class], version = 1, exportSchema = false)

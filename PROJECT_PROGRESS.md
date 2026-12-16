@@ -1,8 +1,9 @@
 # Orivane progress
-- Completed: Stages 1-4; Steps 5.1-5.5; chat features; account, themes, settings, crash report
-- Current: Orivane Code redesign (explorer | editor | AI panel; tabs Files/Editor/AI on narrow screens)
-- Modified: CodeStudioScreen.kt (rewritten, same function name)
+- Completed: Stages 1-4; Steps 5.1-5.5; chat features; account, themes, settings, crash report; Orivane Code layout
+- Current: Step 5.6 (terminal)
+- Created: Terminal.kt
+- Modified: CodeStudioScreen.kt (terminal panel/tab; all four tabs on narrow screens stay alive, fixing lost unsaved edits)
 - Untested: all of this; Kotlin not compile-checked
-- Limits: one open file at a time (no tabs yet, to avoid losing unsaved edits); AI panel hidden by default on wide screens
-- Not done yet: editor tabs (needs changes inside CodeEditor.kt), image attachments (needs a vision model), web search via browser, auto-apply switch for the coding agent, light theme, terminal, ZIP, GitHub
-- Next: editor tabs, or terminal (Step 5.6)
+- Terminal: built-in commands only (ls cd pwd cat wc find grep mkdir touch cp mv rm echo clear run); run executes JavaScript in a hidden WebView (no network, 2.5 s); no Python/Java/C++
+- Not done yet: editor tabs (needs CodeEditor.kt changes), image attachments (needs a vision model), web search via browser, auto-apply switch for the coding agent, ZIP export, GitHub, light theme
+- Next: pick one of: editor tabs, web search, ZIP export + GitHub
